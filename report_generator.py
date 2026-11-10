@@ -58,8 +58,17 @@ REGION_SHEETS = [                       # (sheet name, Region values from OVW co
 MERGE_CAPACITY_SHEETS = {"PENDING PROD", "AFR", "ORDER QTY"}
 MERGE_CAPACITY_GROUP = ("PERFECTA ENV(Black Tea)", "C250 AF(Black Tea)", "MD20 ENV(Black Tea)")
 
-# per-sheet freeze-pane cell for the month+week sheets (matches each sheet's manual formatting)
-FREEZE_PANES = {"ORDER QTY": "H3", "PENDING PROD": "G3", "AFR": "K3", "AUS&EU": "G3", "USA": "K3"}
+# per-sheet column widths (A-G) for the month+week sheets, matching each sheet's manual formatting
+SHEET_COL_WIDTHS = {
+    "ORDER QTY":  {1: 7.1, 2: 9.8, 3: 7.7, 4: 13.8, 5: 8.4, 6: 5.8, 7: 7.6},
+    "PENDING PROD": {1: 6.4, 2: 9.8, 3: 9.0, 4: 13.8, 5: 8.7, 6: 5.8, 7: 7.6},
+    "AFR":        {1: 6.6, 2: 8.9, 3: 9.0, 4: 13.8, 5: 9.0, 6: 5.8, 7: 7.6},
+    "AUS&EU":     {1: 6.7, 2: 9.8, 3: 7.2, 4: 13.8, 5: 8.9, 6: 5.8, 7: 7.6},
+    "USA":        {1: 8.0, 2: 8.6, 3: 7.9, 4: 13.8, 5: 8.4, 6: 5.8, 7: 7.6},
+}
+DEFAULT_COL_WIDTHS = {1: 8, 2: 9.8, 3: 9, 4: 13.8, 5: 6.4, 6: 7, 7: 11.4}
+DIVIDER_WIDTH = {"ORDER QTY": 1.1, "PENDING PROD": 1.1, "AFR": 1.2, "AUS&EU": 1.4, "USA": 1.2}
+DIVIDER_FILL = PatternFill(start_color="FF26583A", end_color="FF26583A", fill_type="solid")
 
 # Spellings that are accepted in MC ROUTING but are not offered in the dropdown
 ROUTE_ALIASES = {"CONSTANTA TAG D", "MD 20 4GM", "PEARL PACK PREMIX"}
@@ -426,7 +435,8 @@ def build_month_sheet(wb, ov, sheet_name, basis_col, cur_mon, as_of, insert_afte
     months = month_window(cur_mon, n_months)
 
     COL_CAP_MONTHLY = 8
-    col = COL_CAP_MONTHLY + 1
+    DIVIDER_COL = COL_CAP_MONTHLY + 1                         # green divider column before the first month block
+    col = DIVIDER_COL + 1
     blocks = []                                               # (label, first_col, last_col, weeks, total_col)
     for label, weeks in months:
         first = col
@@ -556,13 +566,19 @@ def build_month_sheet(wb, ov, sheet_name, basis_col, cur_mon, as_of, insert_afte
                 cell.alignment = Alignment(horizontal=a.horizontal, vertical="center", textRotation=a.textRotation,
                                             wrapText=a.wrapText, shrinkToFit=a.shrinkToFit, indent=a.indent)
 
-    col_widths = {1: 8, 2: 9.8, 3: 9, 4: 13.8, 5: 6.4, 6: 7, 7: 11.4, COL_CAP_MONTHLY: 9}
+    col_widths = dict(SHEET_COL_WIDTHS.get(sheet_name, DEFAULT_COL_WIDTHS))
+    col_widths[COL_CAP_MONTHLY] = col_widths[7]
     for c, w in col_widths.items():
         ms.column_dimensions[L(c)].width = w
+    ms.column_dimensions[L(DIVIDER_COL)].width = DIVIDER_WIDTH.get(sheet_name, 1.2)
+    ms.cell(1, DIVIDER_COL).fill = DIVIDER_FILL
+    if last_dest_row > 1:
+        ms.merge_cells(start_row=1, start_column=DIVIDER_COL, end_row=last_dest_row, end_column=DIVIDER_COL)
     for bi, (label, first, last, weeks, total_col) in enumerate(blocks):
         for c in range(first, last + 1):
             ms.column_dimensions[L(c)].width = 5.7
             ms.column_dimensions[L(c)].outlineLevel = 1
+            ms.column_dimensions[L(c)].hidden = True
         ms.column_dimensions[L(total_col)].width = 5.5
         if bi < len(blocks) - 1:
             ms.column_dimensions[L(total_col + 1)].width = 3.5     # spacer before the next month
@@ -593,7 +609,7 @@ def build_month_sheet(wb, ov, sheet_name, basis_col, cur_mon, as_of, insert_afte
         if run_start is not None and dest_of_prev > run_start:
             ms.merge_cells(start_row=run_start, start_column=col, end_row=dest_of_prev, end_column=col)
 
-    ms.freeze_panes = FREEZE_PANES.get(sheet_name, "A5")
+    ms.freeze_panes = None
     ms.sheet_view.showGridLines = False
     ms.row_dimensions[1].height = 15
     ms.row_dimensions[2].height = 41.4
