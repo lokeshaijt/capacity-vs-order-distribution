@@ -412,11 +412,13 @@ def build_month_sheet(wb, ov, sheet_name, basis_col, cur_mon, as_of, insert_afte
 
     zone_owner, region_owner, sub_owner = owning_row_map(1), owning_row_map(2), owning_row_map(3)
 
+    EXCLUDED_LABELS = ("Excess Order", "Short Order")
     if region_filter is None:
-        src_rows = list(range(3, last_row + 1))
+        src_rows = [r for r in range(3, last_row + 1) if ov.cell(r, 4).value not in EXCLUDED_LABELS]
     else:
         src_rows = [r for r in range(3, last_row + 1)
-                    if ov.cell(region_owner.get(r, r), 2).value in region_filter]
+                    if ov.cell(region_owner.get(r, r), 2).value in region_filter
+                    and ov.cell(r, 4).value not in EXCLUDED_LABELS]
     dest_of = {src_r: i + 3 for i, src_r in enumerate(src_rows)}
     last_dest_row = 2 + len(src_rows)
 
